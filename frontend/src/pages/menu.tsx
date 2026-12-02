@@ -245,6 +245,21 @@ function buildFullMenu(odooData: any[], staticItems: MenuItem[]): MenuItem[] {
           ? { ...v, price: priceMap.get(v.odooProductId)! }
           : v
       );
+      /* An item whose protein choices are separate Odoo products has no
+         odooProductId of its own, so the card price above could never follow
+         Odoo — it kept whatever menuConfig.json said and silently went stale
+         (Curry Laksa still showed $17.90 after Odoo moved to $20.90, while the
+         Chicken/Prawn/Combo options underneath were correct).
+         Take the cheapest LIVE variant: that is what a customer actually pays
+         for the cheapest protein, which is what the card always represented. */
+      if (!item.odooProductId) {
+        const liveVariantPrices = item.variants
+          .filter((v) => v.odooProductId && priceMap.has(v.odooProductId))
+          .map((v) => priceMap.get(v.odooProductId!)!);
+        if (liveVariantPrices.length) {
+          updated.price = Math.min(...liveVariantPrices);
+        }
+      }
     }
     /* Option entries that are really a separate Odoo product (Extra Sambal
        Sauce = product 58) follow Odoo's price too, the same way variants do.
